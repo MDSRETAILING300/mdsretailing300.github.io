@@ -24,8 +24,18 @@ h1{font-size:16px;margin:0;color:#ee4d2d;text-transform:uppercase;letter-spacing
 @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
 .card{background:#fff;border-radius:2px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.10);display:flex;flex-direction:column}
 .imgwrap{position:relative;background:#eee}.card img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
-.badge{position:absolute;top:0;right:0;background:rgba(255,212,36,.95);color:#ee4d2d;font-weight:800;font-size:12px;line-height:1.1;text-align:center;padding:5px 6px}
-.badge small{display:block;color:#fff;background:#ee4d2d;margin:3px -6px -5px;padding:2px 0;font-size:9px;letter-spacing:.5px}
+.badge{position:absolute;top:8px;left:8px;background:#e60012;color:#fff;font-weight:800;font-size:13px;line-height:1;text-align:center;padding:7px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+.card{cursor:pointer}.chat{cursor:pointer}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}.sheet{background:#fff;width:min(560px,100%);max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;position:relative}
+.sheet .imgwrap img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.close{position:absolute;top:12px;right:12px;z-index:2;width:42px;height:42px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:26px;cursor:pointer}
+.detail{padding:18px}.detail .brand{color:#e60012;font-size:13px}.detail h2{margin:4px 0 10px;font-size:28px;line-height:1.15}
+.detail .promo{font-size:26px}.detail .coret{font-size:16px}.detail .stock{color:#159947;font-weight:700;font-size:15px;margin:8px 0}
+.detail .desc{font-size:15px;line-height:1.45}.boxes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.box{background:#f1f1f3;border-radius:14px;padding:14px}.box small{display:block;color:#666;font-weight:700;letter-spacing:.4px;margin-bottom:8px}
+.chip{display:inline-block;background:#fff;border:1px solid #ddd;border-radius:999px;padding:6px 10px;margin:0 5px 6px 0;font-size:13px}
+.detail .chat{font-size:16px;padding:14px;border-radius:8px}
 .body{padding:8px;display:flex;flex-direction:column;gap:4px;flex:1}
 .brand{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#888}
 .name{font-weight:500;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}
@@ -57,6 +67,7 @@ footer{text-align:center;color:#777;font-size:12px;padding:22px 14px}
 <div class="grid" id="grid"></div>
 <div class="empty" id="empty" hidden>Produk tidak ditemukan. Coba kata kunci atau kategori lain.</div>
 </div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeDetail()"><div class="sheet" id="sheet"></div></div>
 <footer>Catalogue Matahari Lubuklinggau &middot; Diperbarui 26 Desember 2026<br>Harga dan stok dapat berubah, konfirmasi ke kontak WA produk.</footer>
 <nav class="dock" id="dock" aria-label="Kategori produk"></nav>
 <script>
@@ -76,18 +87,19 @@ function render(){
   document.getElementById('empty').hidden = list.length > 0;
   document.getElementById('grid').innerHTML = list.map(p => {
     const off = p.promoPrice ? Math.round((1 - p.promoPrice / p.price) * 100) : 0;
-    const badge = off ? '<div class="badge">'+off+'%<small>OFF</small></div>' : '';
+    const badge = off ? '<div class="badge">-'+off+'%</div>' : '';
     const price = p.promoPrice
       ? '<div class="pricerow"><span class="promo">'+rp(p.promoPrice)+'</span><span class="coret">'+rp(p.price)+'</span></div>'
       : '<div class="pricerow"><span class="promo">'+rp(p.price)+'</span></div>';
     const meta = [p.sizes ? 'Size: '+esc(p.sizes) : '', p.colors ? 'Warna/Shade: '+esc(p.colors) : ''].filter(Boolean).join('<br>');
     const msg = encodeURIComponent('Halo '+p.contactName+', saya mau tanya produk '+p.brand+' '+p.name+' di Catalogue Matahari Lubuklinggau.');
-    return '<article class="card"><div class="imgwrap"><img loading="lazy" src="'+p.image+'" alt="'+esc(p.brand+' '+p.name)+'">'+badge+'</div>'
+    const idx = DATA.products.indexOf(p);
+    return '<article class="card" onclick="openDetail('+idx+')"><div class="imgwrap"><img loading="lazy" src="'+p.image+'" alt="'+esc(p.brand+' '+p.name)+'">'+badge+'</div>'
       + '<div class="body"><div class="brand">'+esc(p.brand)+' &middot; '+esc(p.category)+'</div>'
       + '<div class="name">'+esc(p.name)+'</div><div class="desc">'+esc(p.description)+'</div>'
       + (meta ? '<div class="meta">'+meta+'</div>' : '')
       + price + '<div class="stock">'+esc(p.stockText)+'</div>'
-      + '<a class="chat" href="https://wa.me/'+p.phone+'?text='+msg+'" target="_blank" rel="noopener">Chat WA '+esc(p.contactName)+'</a>'
+      + '<a class="chat" onclick="event.stopPropagation()" href="https://wa.me/'+p.phone+'?text='+msg+'" target="_blank" rel="noopener">Chat WA '+esc(p.contactName)+'</a>'
       + '</div></article>';
   }).join('');
   document.getElementById('dock').innerHTML = cats.map(c => {
@@ -95,5 +107,30 @@ function render(){
     return '<button class="'+(c===active?'active':'')+'" onclick="active=\''+c+'\';render();window.scrollTo({top:0,behavior:\'smooth\'})"><b>'+icons[c]+'</b>'+c+' ('+n+')</button>';
   }).join('');
 }
+function chips(v){return v ? v.split(',').map(x=>'<span class="chip">'+esc(x.trim())+'</span>').join('') : '-';}
+function openDetail(i){
+  const p = DATA.products[i];
+  const off = p.promoPrice ? Math.round((1 - p.promoPrice / p.price) * 100) : 0;
+  const badge = off ? '<div class="badge">-'+off+'%</div>' : '';
+  const price = p.promoPrice
+    ? '<div class="pricerow"><span class="promo">'+rp(p.promoPrice)+'</span><span class="coret">'+rp(p.price)+'</span></div>'
+    : '<div class="pricerow"><span class="promo">'+rp(p.price)+'</span></div>';
+  const msg = encodeURIComponent('Halo '+p.contactName+', saya mau tanya produk '+p.brand+' '+p.name+' di Catalogue Matahari Lubuklinggau.');
+  document.getElementById('sheet').innerHTML =
+    '<button class="close" onclick="closeDetail()" aria-label="Tutup">&times;</button>'
+    + '<div class="imgwrap"><img src="'+p.image+'" alt="'+esc(p.brand+' '+p.name)+'">'+badge+'</div>'
+    + '<div class="detail"><div class="brand">'+esc(p.brand)+'</div><h2>'+esc(p.name)+'</h2>'
+    + price + '<div class="stock">&#9679; Tersedia &mdash; '+esc(p.stockText.toLowerCase())+'</div>'
+    + '<div class="desc">'+esc(p.description)+'</div>'
+    + '<div class="boxes"><div class="box"><small>KATEGORI</small>'+esc(p.category)+'</div>'
+    + '<div class="box"><small>STOK</small>'+esc(p.stockText.replace(/^Stok /,''))+'</div>'
+    + '<div class="box"><small>SIZE TERSEDIA</small>'+chips(p.sizes)+'</div>'
+    + '<div class="box"><small>WARNA / SHADE</small>'+chips(p.colors)+'</div></div>'
+    + '<a class="chat" href="https://wa.me/'+p.phone+'?text='+msg+'" target="_blank" rel="noopener">Chat WA '+esc(p.contactName)+'</a></div>';
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeDetail(){document.getElementById('modal').classList.remove('open');document.body.style.overflow='';}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail();});
 render();
 </script></body></html>
